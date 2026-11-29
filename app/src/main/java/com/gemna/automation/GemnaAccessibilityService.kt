@@ -5,8 +5,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * Scoped helper: fills an editable field in the supported Gemini app only.
- * It does not press Send, upload files, or click other controls.
+ * Fills a prompt only on a Gemini page/app detected by visible page text.
+ * It does not submit, click, or upload anything.
  */
 class GemnaAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -17,10 +17,25 @@ class GemnaAccessibilityService : AccessibilityService() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val pending = prefs.getString(KEY_PENDING, null) ?: return
         val root = rootInActiveWindow ?: return
+
+        if (!containsGeminiMarker(root)) return
         if (fillFirstEditable(root, pending)) {
-            prefs.edit().remove(KEY_PENDING).apply()
-            prefs.edit().putBoolean(KEY_FILLED, true).apply()
+            prefs.edit().remove(KEY_PENDING).putBoolean(KEY_FILLED, true).apply()
         }
+    }
+
+    private fun containsGeminiMarker(node: AccessibilityNodeInfo): Boolean {
+        val text = node.text?.toString()?.lowercase() ?: ""
+        val desc = node.contentDescription?.toString()?.lowercase() ?: ""
+        if (text.contains("gemini") || text.contains("gemini.google.com") ||
+            desc.contains("gemini") || desc.contains("gemini.google.com")) return true
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val found = containsGeminiMarker(child)
+            child.recycle()
+            if (found) return true
+        }
+        return false
     }
 
     private fun fillFirstEditable(node: AccessibilityNodeInfo, text: String): Boolean {
@@ -47,6 +62,12 @@ class GemnaAccessibilityService : AccessibilityService() {
         const val PREFS = "gemna_tasks"
         const val KEY_PENDING = "pending_text"
         const val KEY_FILLED = "text_filled"
-        val SUPPORTED_PACKAGES = setOf("com.google.android.apps.bard", "com.google.android.googlequicksearchbox")
+        val SUPPORTED_PACKAGES = setOf(
+            "com.google.android.apps.bard",
+            "com.google.android.googlequicksearchbox",
+            "com.android.chrome",
+            "com.huawei.browser",
+            "com.android.browser"
+        )
     }
 }
