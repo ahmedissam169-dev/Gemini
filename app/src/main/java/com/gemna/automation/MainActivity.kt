@@ -1,68 +1,123 @@
 package com.gemna.automation
 
 import android.app.Activity
-import android.content.Intent
-import android.os.Bundle
-import android.provider.Settings
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.*
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 
 class MainActivity : Activity() {
-    private lateinit var command: EditText
-    private lateinit var status: TextView
-    private val red = Color.rgb(255, 50, 50)
-    private val black = Color.rgb(8, 8, 8)
+    private lateinit var commandInput: EditText
+    private lateinit var statusLabel: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(32,40,32,32); setBackgroundColor(black) }
-        val title = TextView(this).apply { text="GEMNA AUTOMATION"; textSize=25f; setTextColor(red); gravity=Gravity.CENTER }
-        root.addView(title, LinearLayout.LayoutParams(-1,-2))
-        val subtitle = TextView(this).apply { text="مساعد أتمتة سير العمل على أندرويد"; textSize=16f; setTextColor(Color.LTGRAY); gravity=Gravity.CENTER; setPadding(0,16,0,24) }
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(32, 40, 32, 32)
+        root.setBackgroundColor(Color.rgb(8, 8, 8))
+
+        val heading = TextView(this)
+        heading.text = "GEMNA AUTOMATION"
+        heading.textSize = 25f
+        heading.setTextColor(Color.rgb(255, 50, 50))
+        heading.gravity = Gravity.CENTER
+        root.addView(heading)
+
+        val subtitle = TextView(this)
+        subtitle.text = "مساعد أتمتة سير العمل على أندرويد"
+        subtitle.textSize = 16f
+        subtitle.setTextColor(Color.LTGRAY)
+        subtitle.gravity = Gravity.CENTER
+        subtitle.setPadding(0, 16, 0, 24)
         root.addView(subtitle)
-        command = EditText(this).apply { hint="اكتب المهمة التي تريد تنفيذها..."; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); setBackgroundColor(Color.rgb(25,25,25)); minLines=4; gravity=Gravity.TOP; textSize=16f }
-        root.addView(command, LinearLayout.LayoutParams(-1,-2))
-        button(root,"فتح Gemini",red) { openGemini() }
-        button(root,"نسخ الأمر",Color.rgb(100,0,0)) { copyCommand() }
-        button(root,"فتح إعدادات إمكانية الوصول",Color.rgb(100,0,0)) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        button(root,"شرح سير العمل",Color.rgb(45,45,45)) { showWorkflow() }
-        status = TextView(this).apply { text="الحالة: جاهز. فعّل خدمة GEMNA من إعدادات إمكانية الوصول."; setTextColor(Color.LTGRAY); textSize=14f; setPadding(0,24,0,0) }
-        root.addView(status)
-        val warning = TextView(this).apply { text="تنبيه: التطبيق لا يتجاوز قيود Gemini، ولا ينفذ إرسالاً أو رفع ملفات تلقائياً في هذا الإصدار. راجع الخطوات قبل الإرسال."; setTextColor(red); textSize=13f; setPadding(0,20,0,0) }
+
+        commandInput = EditText(this)
+        commandInput.hint = "اكتب المهمة التي تريد تنفيذها..."
+        commandInput.setHintTextColor(Color.GRAY)
+        commandInput.setTextColor(Color.WHITE)
+        commandInput.setBackgroundColor(Color.rgb(25, 25, 25))
+        commandInput.minLines = 4
+        commandInput.gravity = Gravity.TOP
+        commandInput.textSize = 16f
+        root.addView(commandInput, LinearLayout.LayoutParams(-1, -2))
+
+        addButton(root, "فتح Gemini", Color.rgb(255, 50, 50)) { openGemini() }
+        addButton(root, "نسخ الأمر", Color.rgb(100, 0, 0)) { copyCommand() }
+        addButton(root, "فتح إعدادات إمكانية الوصول", Color.rgb(100, 0, 0)) {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        addButton(root, "شرح سير العمل", Color.rgb(45, 45, 45)) { showWorkflow() }
+
+        statusLabel = TextView(this)
+        statusLabel.text = "الحالة: جاهز. فعّل خدمة GEMNA من إعدادات إمكانية الوصول."
+        statusLabel.setTextColor(Color.LTGRAY)
+        statusLabel.textSize = 14f
+        statusLabel.setPadding(0, 24, 0, 0)
+        root.addView(statusLabel)
+
+        val warning = TextView(this)
+        warning.text = "تنبيه: هذا الإصدار لا ينفذ إرسالاً أو رفع ملفات تلقائياً. راجع الخطوات قبل الإرسال."
+        warning.setTextColor(Color.rgb(255, 50, 50))
+        warning.textSize = 13f
+        warning.setPadding(0, 20, 0, 0)
         root.addView(warning)
+
         setContentView(root)
     }
-    private fun button(root: LinearLayout, text: String, color: Int, action: () -> Unit) {
-        val b=Button(this).apply { text=text; setTextColor(Color.WHITE); setBackgroundColor(color); textSize=16f; setOnClickListener { action() } }
-        val lp=LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,14,0,0); root.addView(b,lp)
-    }
-    private fun openGemini() {
-        val candidates=listOf("com.google.android.apps.bard","com.google.android.googlequicksearchbox")
-        for (pkg in candidates) {
-            val intent=packageManager.getLaunchIntentForPackage(pkg)
-            if(intent!=null){ startActivity(intent); status.text="الحالة: تم فتح تطبيق Google/Gemini المتاح. انسخ الأمر والصقه في Gemini."; return }
-        }
-        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://gemini.google.com/app")))
-        status.text="الحالة: فتح Gemini عبر المتصفح."
-    }
-    private fun copyCommand() {
-        val text=command.text.toString().trim()
-        if(text.isEmpty()){ status.text="الحالة: اكتب الأمر أولاً."; return }
-        val cm=getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("GEMNA command",text))
-        status.text="الحالة: تم نسخ الأمر. الصقه في Gemini."
-    }
-    private fun showWorkflow() {
-        AlertDialogBuilder(this).show("سير العمل التجريبي","1) اكتب المهمة.\n2) انسخ الأمر.\n3) افتح Gemini.\n4) الصق الأمر وراجع المحتوى.\n5) أنشئ الصور أو الفيديو يدوياً داخل الواجهة.\n\nالأتمتة الكاملة لرفع الملفات وتوليد الفيديو تختلف حسب الواجهة وقد تتطلب تأكيدات المستخدم.")
-    }
-}
 
-private object AlertDialogBuilder {
-    fun show(activity: Activity, title: String, message: String) {
-        android.app.AlertDialog.Builder(activity).setTitle(title).setMessage(message).setPositiveButton("حسناً",null).show()
+    private fun addButton(parent: LinearLayout, label: String, bgColor: Int, action: () -> Unit) {
+        val button = Button(this)
+        button.text = label
+        button.setTextColor(Color.WHITE)
+        button.setBackgroundColor(bgColor)
+        button.textSize = 16f
+        button.setOnClickListener { action() }
+        val params = LinearLayout.LayoutParams(-1, -2)
+        params.setMargins(0, 14, 0, 0)
+        parent.addView(button, params)
+    }
+
+    private fun openGemini() {
+        val packages = listOf("com.google.android.apps.bard", "com.google.android.googlequicksearchbox")
+        for (packageName in packages) {
+            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            if (launchIntent != null) {
+                startActivity(launchIntent)
+                statusLabel.text = "تم فتح التطبيق المتاح. انسخ الأمر والصقه في Gemini."
+                return
+            }
+        }
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com/app")))
+        statusLabel.text = "تم فتح Gemini عبر المتصفح."
+    }
+
+    private fun copyCommand() {
+        val commandText = commandInput.text.toString().trim()
+        if (commandText.isEmpty()) {
+            statusLabel.text = "اكتب الأمر أولاً."
+            return
+        }
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("GEMNA command", commandText))
+        statusLabel.text = "تم نسخ الأمر. الصقه في Gemini."
+    }
+
+    private fun showWorkflow() {
+        AlertDialog.Builder(this)
+            .setTitle("سير العمل التجريبي")
+            .setMessage("1) اكتب المهمة.\n2) انسخ الأمر.\n3) افتح Gemini.\n4) الصق الأمر وراجع المحتوى.\n5) أنشئ الصور أو الفيديو يدوياً داخل الواجهة.\n\nقد تتطلب أتمتة الواجهة تأكيدات المستخدم.")
+            .setPositiveButton("حسناً", null)
+            .show()
     }
 }
